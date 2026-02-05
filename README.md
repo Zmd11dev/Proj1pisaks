@@ -1,194 +1,114 @@
-# Advanced Handwritten Text Generator
+# 📝 Handwritten Text Generator
 
-A SaaS-ready web application for generating handwritten text with AI support, similar to handtextai.com but with broader functionality.
+Продвинутый генератор рукописного текста с AI и расширенными возможностями.
 
-## Features
+## 🚀 Быстрый старт
 
-### Core Functionality
-- **Handwritten Text Generation** with customizable "humanity" settings
-- **AI-Powered Content Generation** (letters, essays, notes, solutions, explanations)
-- **Mathematical Formula Support** with LaTeX syntax
-- **Word-like Editor** with paragraphs, tables, and page formatting
-- **Multi-language Support** (Latin, Cyrillic, Unicode)
-- **High-Performance Rendering** with offscreen canvas
-- **Export Options** (PNG, PDF, SVG)
-
-### Architecture Highlights
-- **Layered Architecture** - AI, UI, and rendering are completely separated
-- **Modular Design** - Each component is independently replaceable
-- **High Performance** - Offscreen rendering, batching, caching
-- **Type-Safe** - Full TypeScript implementation
-- **State Management** - Zustand for efficient state management
-- **SaaS-Ready** - Designed for scalability and extension
-
-## Getting Started
-
-### Prerequisites
+### Требования
 - Node.js 18+ 
-- npm or yarn
+- npm или yarn
 
-### Installation
+### Установка и запуск
 
 ```bash
-# Install dependencies
+# 1. Установка зависимостей
 npm install
 
-# Start development server
+# 2. Запуск dev-сервера
 npm run dev
 
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
+# 3. Откройте http://localhost:3000
 ```
 
-## Project Structure
+## 🎯 Возможности (текущая версия)
+
+### ✅ Реализовано
+- ✍️ Базовый рендер рукописного текста
+- 🎨 Настройка параметров почерка:
+  - Человечность (общий уровень)
+  - Вариативность букв
+  - Волнистость строк
+  - Интервалы
+  - Наклон
+- 🌓 Светлая и тёмная темы
+- 📝 Текстовый редактор
+- 🤖 UI для AI (моковая генерация)
+- 🎨 Canvas пререндер
+
+### 🚧 В разработке
+- 📊 Таблицы
+- ➗ Математические формулы
+- 📤 Экспорт (PNG, PDF, SVG)
+- 🔤 Множественные шрифты
+- 🌍 Полная Unicode поддержка
+- 🤖 Реальная AI интеграция
+- ⚡ Оптимизация производительности
+- 🎛️ Расширенные настройки страницы
+
+## 📁 Структура проекта
 
 ```
 /src
-  /components          # React components
-    /editor           # Document editor
-    /controls         # Toolbar and panels
-    /ai-panel         # AI assistant
-    /export           # Export modal
-  /core               # Core business logic
-    /document         # Document manager
-    /handwriting      # Handwriting engine
-    /ai               # AI service
-    /math             # Math engine
-    /export           # Export service
-  /renderers          # Rendering engines
-    /canvas           # Canvas renderer
-  /stores             # Zustand stores
-  /types              # TypeScript types
-  /utils              # Utilities
+  /components      # React компоненты UI
+  /engine          # Рендер рукописного текста
+  /ai              # AI генерация текста
+  /store           # Zustand state management
+  /styles          # CSS стили
+  /utils           # Утилиты
+  main.jsx         # Entry point
+  App.jsx          # Root component
 ```
 
-## Usage
+## 🏗️ Архитектура
 
-### Creating a Document
+### Слои приложения
+1. **UI Layer** — React компоненты, состояние
+2. **Engine Layer** — Рендер, layout, экспорт
+3. **AI Layer** — Генерация контента
+4. **Export Layer** — PNG, PDF, SVG
 
-```typescript
-import { useAppStore } from '@/stores/appStore';
+Каждый слой независим и может развиваться отдельно.
 
-function MyComponent() {
-  const { createDocument, addParagraph } = useAppStore();
-  
-  const handleCreate = () => {
-    createDocument('My Document');
-    addParagraph(pageId, 'Hello, world!');
-  };
-}
-```
+## 🎨 Использование
 
-### Generating with AI
+### Основной workflow
+1. Введите текст в редактор или используйте AI
+2. Настройте параметры почерка
+3. Наблюдайте изменения в реальном времени
+4. Экспортируйте результат
 
-```typescript
-const { generateWithAI, addParagraph } = useAppStore();
+### AI Генерация
+1. Нажмите кнопку "🤖 AI" в хедере
+2. Выберите тип текста
+3. Опишите что нужно сгенерировать
+4. Нажмите "Сгенерировать"
 
-const generateEssay = async () => {
-  const text = await generateWithAI({
-    type: 'essay',
-    topic: 'Artificial Intelligence',
-    tone: 'formal',
-    length: 'long'
-  });
-  
-  addParagraph(pageId, text);
-};
-```
-
-### Exporting
-
-```typescript
-import { ExportService } from '@/core/export/ExportService';
-
-const exportService = new ExportService(renderer);
-const blob = await exportService.exportDocument(document, {
-  format: 'pdf',
-  dpi: 192,
-  quality: 1.0
-});
-```
-
-## Handwriting Configuration
-
-Adjust the "humanity" of generated text with these parameters:
-
-- **Perfection Level** (0-100): Overall neatness
-- **Character Variability**: How much each character varies
-- **Micro Errors**: Random small mistakes
-- **Height Variation**: Character height differences
-- **Spacing Irregularity**: Inconsistent spacing
-- **Baseline Waviness**: Wavy lines
-- **Slant Variability**: Inconsistent letter slant
-
-## AI Integration
-
-The application uses a mock AI provider for development. To integrate with real AI services:
-
-```typescript
-import { AIService, AIProvider } from '@/core/ai/AIService';
-
-class OpenAIProvider implements AIProvider {
-  async generateText(request: AIGenerationRequest) {
-    // Call OpenAI API
-  }
-  
-  // ... implement other methods
-}
-
-const aiService = new AIService(new OpenAIProvider());
-```
-
-## Performance
-
-### Optimizations
-- **Offscreen Canvas Rendering**: Non-blocking UI
-- **Batching**: Process content in batches
-- **Caching**: Cache rendered content
-- **Lazy Loading**: Load content on demand
-
-### Metrics
-- Initial render: < 100ms
-- Page render: < 200ms
-- Export (A4 PDF): < 2s
-
-## Browser Support
-
-- Chrome 90+
-- Firefox 88+
-- Safari 14+
-- Edge 90+
-
-## Development
-
-### Adding New Features
-
-1. **Types**: Add types in `src/types/index.ts`
-2. **Core Logic**: Add in appropriate `src/core/` module
-3. **UI Components**: Add in `src/components/`
-4. **Store**: Update `src/stores/appStore.ts`
-5. **Export**: Add export logic in `src/core/export/`
-
-### Code Style
+## 🛠️ Команды разработки
 
 ```bash
-npm run lint
+# Разработка
+npm run dev
+
+# Сборка
+npm run build
+
+# Предпросмотр production сборки
+npm run preview
 ```
 
-## License
+## 🎯 Следующие шаги
+
+1. **Математика** — LaTeX-подобные формулы
+2. **Таблицы** — Полная поддержка таблиц
+3. **Экспорт** — Все форматы
+4. **Шрифты** — Библиотека рукописных шрифтов
+5. **AI** — Интеграция с OpenAI/локальной моделью
+6. **Производительность** — Web Workers, offscreen canvas
+
+## 📄 Лицензия
 
 MIT
 
-## Credits
+---
 
-Built with:
-- React 18
-- TypeScript
-- Zustand
-- KaTeX
-- jsPDF
-- Canvas API
-- OffscreenCanvas API
+Сделано с ❤️ для создания идеально неидеального почерка
