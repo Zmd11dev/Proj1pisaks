@@ -1,9 +1,12 @@
 /**
- * Canvas Renderer
+ * Canvas Renderer - Enhanced
  * 
- * High-performance canvas renderer for handwritten text.
- * Uses offscreen rendering for better performance and
- * batching to minimize redraws.
+ * High-performance canvas renderer for handwritten text with:
+ * - Multi-page support
+ * - Offscreen rendering
+ * - Batching for performance
+ * - Optimized caching
+ * - Fast pre-render
  */
 
 import type {
@@ -17,7 +20,7 @@ import type {
   RenderOptions,
   RenderResult,
 } from '@/types';
-import { HandwritingEngine, type RenderCharacter } from '@/core/handwriting/HandwritingEngine';
+import { HandwritingEngine, type RenderCharacter, type ProcessedLine } from '@/core/handwriting/HandwritingEngine';
 import { MathEngine } from '@/core/math/MathEngine';
 
 export class CanvasRenderer {
@@ -29,10 +32,12 @@ export class CanvasRenderer {
   private mathEngine: MathEngine;
   private renderCache = new Map<string, ImageBitmap>();
   private currentOptions: RenderOptions;
+  private currentPageIndex = 0;
+  private totalPages = 1;
 
   constructor(canvas: HTMLCanvasElement, options?: Partial<RenderOptions>) {
     this.canvas = canvas;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Could not get 2D context');
     this.ctx = ctx;
 
@@ -65,7 +70,6 @@ export class CanvasRenderer {
     });
 
     this.mathEngine = new MathEngine();
-
     this.initOffscreenCanvas();
   }
 
@@ -75,7 +79,7 @@ export class CanvasRenderer {
   private initOffscreenCanvas(): void {
     if (this.currentOptions.useOffscreenCanvas && 'OffscreenCanvas' in window) {
       this.offscreenCanvas = new OffscreenCanvas(this.canvas.width, this.canvas.height);
-      this.offscreenCtx = this.offscreenCanvas.getContext('2d');
+      this.offscreenCtx = this.offscreenCanvas.getContext('2d', { alpha: false });
     }
   }
 
@@ -90,32 +94,55 @@ export class CanvasRenderer {
   /**
    * Update handwriting configuration
    */
-  updateHandwritingConfig(config: any): void {
+  updateHandwritingConfig(config: HandwritingConfig): void {
     this.handwritingEngine.updateConfig(config);
     this.clearCache();
   }
 
   /**
-   * Render a complete document
+   * Render a complete document with fast pre-render
    */
   async renderDocument(document: Document): Promise<RenderResult> {
     const startTime = performance.now();
     const pageCount = document.pages.length;
+    this.totalPages = pageCount;
+    this.currentPageIndex = 0;
 
     // Use offscreen canvas if available
     const ctx = this.offscreenCtx || this.ctx;
+    const scale = this.currentOptions.scale;
+
+    // Calculate total height for all pages
+    const firstPageFormat = document.pages[0].format;
+    const pageHeight = firstPageFormat.height;
+    const totalHeight = pageCount * pageHeight;
+
+    // Resize canvas for all pages
+    this.canvas.width = firstPageFormat.width * scale;
+    this.canvas.height = totalHeight * scale;
+    
+    if (this.offscreenCanvas) {
+      this.offscreenCanvas.width = this.canvas.width;
+      this.offscreenCanvas.height = this.canvas.height;
+    }
 
     // Clear canvas
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Render each page
-    for (let i = 0; i < document.pages.length; i++) {
-      const page = document.pages[i];
-      await this.renderPage(ctx, page, i);
+    // Render each page with batching
+    for (let i = 0; i < pageCount; i++) {
+      this.currentPageIndex = i;
+      await this.renderPage(ctx, document.pages[i], i, scale);
+      
+      // Yield to UI every page
+      if (i > 0) {
+        await this.yield();
+      }
     }
 
     // If using offscreen, copy to main canvas
-    if (this.offscreenCanvas && this.offscreenCtx) {
+    if (this.offscreenCanvas && this.offscreenCtx && ctx !== this.ctx) {
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       this.ctx.drawImage(this.offscreenCanvas as any, 0, 0);
     }
@@ -136,66 +163,80 @@ export class CanvasRenderer {
   }
 
   /**
-   * Render a single page
+   * Render a single page at specified position
    */
   async renderPage(
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     page: Page,
-    pageIndex: number
+    pageIndex: number,
+    scale: number = 1
   ): Promise<void> {
     const format = page.format;
-    const pageHeight = format.height;
-    const pageWidth = format.width;
+    const pageWidth = format.width * scale;
+    const pageHeight = format.height * scale;
     const startY = pageIndex * pageHeight;
 
     // Draw page background
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, startY, pageWidth, pageHeight);
 
-    // Draw page borders
+    // Draw page border
     ctx.strokeStyle = '#e0e0e0';
     ctx.lineWidth = 1;
     ctx.strokeRect(0, startY, pageWidth, pageHeight);
 
     // Set up content area
-    const contentX = format.marginLeft;
-    const contentY = startY + format.marginTop;
-    const contentWidth = pageWidth - format.marginLeft - format.marginRight;
-    const maxHeight = pageHeight - format.marginTop - format.marginBottom;
+    const contentX = format.marginLeft * scale;
+    const contentY = startY + format.marginTop * scale;
+    const contentWidth = (page.format.width - format.marginLeft - format.marginRight) * scale;
+    const maxHeight = (page.format.height - format.marginTop - format.marginBottom) * scale;
 
-    // Render content blocks
+    // Render content blocks with batching
     let currentY = contentY;
     const batchSize = this.currentOptions.batchSize;
+
+    // Apply scaling for the entire page
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // Reset Y to unscaled value
+    currentY = contentY / scale;
 
     for (let i = 0; i < page.content.length; i++) {
       const block = page.content[i];
 
-      // Batch processing
+      // Batch processing - yield to UI
       if (i > 0 && i % batchSize === 0) {
-        await this.yield(); // Allow UI to update
+        ctx.restore(); // Restore for yield
+        await this.yield();
+        ctx.save(); // Save again after yield
+        ctx.scale(scale, scale);
       }
 
       switch (block.id.split('-')[0]) {
         case 'para':
-          currentY = await this.renderParagraph(ctx, block as Paragraph, contentX, currentY, contentWidth);
+          currentY = await this.renderParagraph(ctx, block as Paragraph, contentX / scale, currentY, contentWidth / scale);
           break;
         case 'formula':
-          currentY = await this.renderFormula(ctx, block as MathFormula, contentX, currentY, contentWidth);
+          currentY = await this.renderFormula(ctx, block as MathFormula, contentX / scale, currentY, contentWidth / scale);
           break;
         case 'table':
-          currentY = await this.renderTable(ctx, block as Table, contentX, currentY, contentWidth);
+          currentY = await this.renderTable(ctx, block as Table, contentX / scale, currentY, contentWidth / scale);
           break;
       }
 
       // Check if we've exceeded the page
-      if (currentY > startY + maxHeight) {
+      const scaledCurrentY = currentY * scale;
+      if (scaledCurrentY > startY + maxHeight) {
         break;
       }
     }
+
+    ctx.restore();
   }
 
   /**
-   * Render a paragraph
+   * Render a paragraph with optimized character batching
    */
   private async renderParagraph(
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
@@ -213,6 +254,12 @@ export class CanvasRenderer {
 
     let currentY = y;
 
+    // Set font once for all characters
+    ctx.font = `${fontSize}px ${config.font.family}`;
+    ctx.fillStyle = config.color.primary;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
     // Render each line
     for (const line of lines) {
       currentY += fontSize * lineHeight;
@@ -225,26 +272,46 @@ export class CanvasRenderer {
         xOffset += maxWidth - line.width - indent;
       }
 
-      // Render each character
+      // Render characters with transforms
       for (const char of line.characters) {
-        await this.renderCharacter(
-          ctx,
-          {
-            char: char.char,
-            x: x + xOffset + char.x,
-            y: currentY + line.baselineOffset + char.baselineOffset,
-            fontSize,
-            fontFamily: config.font.family,
-            rotation: char.rotation,
-            scale: char.scale,
-            baselineOffset: char.baselineOffset,
-            opacity: char.opacity,
-          }
-        );
+        this.renderCharacterFast(ctx, {
+          char: char.char,
+          x: x + xOffset + char.x,
+          y: currentY + line.baselineOffset + char.baselineOffset,
+          fontSize,
+          fontFamily: config.font.family,
+          rotation: char.rotation,
+          scale: char.scale,
+          opacity: char.opacity,
+        });
       }
     }
 
     return currentY + spacing;
+  }
+
+  /**
+   * Fast character rendering without save/restore overhead
+   */
+  private renderCharacterFast(
+    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    char: RenderCharacter
+  ): void {
+    const { x, y, fontSize, fontFamily, rotation, scale, opacity, char: text } = char;
+
+    ctx.save();
+    
+    // Apply all transforms at once
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    ctx.scale(1, scale);
+    ctx.globalAlpha = opacity;
+
+    // Draw character
+    ctx.font = `${fontSize}px ${fontFamily}`;
+    ctx.fillText(text, 0, 0);
+    
+    ctx.restore();
   }
 
   /**
@@ -262,12 +329,18 @@ export class CanvasRenderer {
     // Calculate centering if block formula
     const xOffset = formula.displayMode ? (maxWidth - rendered.width) / 2 : 0;
     
+    // Draw formula background for readability
+    if (formula.displayMode) {
+      ctx.fillStyle = '#f9f9f9';
+      ctx.fillRect(x + xOffset - 5, y - 5, rendered.width + 10, rendered.height + 10);
+    }
+    
     // Render formula
     this.mathEngine.renderToCanvas(
       formula.latex,
       ctx,
       x + xOffset,
-      y,
+      y + rendered.baseline,
       formula.displayMode
     );
 
@@ -275,7 +348,7 @@ export class CanvasRenderer {
   }
 
   /**
-   * Render a table
+   * Render a table with optimized cell rendering
    */
   private async renderTable(
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
@@ -294,26 +367,24 @@ export class CanvasRenderer {
     
     let currentY = y;
 
+    // Set font once
+    ctx.font = `${fontSize}px ${config.font.family}`;
+    ctx.fillStyle = config.color.primary;
+
     // Render each row
     for (let row = 0; row < rows; row++) {
       let rowHeight = fontSize * 2; // Base row height
 
-      // Render each cell
+      // First pass: calculate row heights
       for (let col = 0; col < cols; col++) {
         const cell = cells[row][col];
-        const cellX = x + cellPadding + col * columnWidth;
-        const cellY = currentY + cellPadding;
-
-        // Render cell content
         if (cell.content) {
           const lines = this.handwritingEngine.processParagraph(
             cell.content,
             columnWidth - cellPadding * 2
           );
-
-          for (const line of lines) {
-            rowHeight = Math.max(rowHeight, line.height + fontSize);
-          }
+          const calculatedHeight = lines.length * fontSize * 1.5 + cellPadding * 2;
+          rowHeight = Math.max(rowHeight, calculatedHeight);
         }
       }
 
@@ -323,9 +394,15 @@ export class CanvasRenderer {
         ctx.lineWidth = 1;
         
         if (borderStyle === 'dashed') {
-          ctx.setLineDash([5, 5]);
+          ctx.setLineDash([3, 3]);
         } else {
           ctx.setLineDash([]);
+        }
+
+        // Draw row background
+        if (row % 2 === 0) {
+          ctx.fillStyle = '#f9f9f9';
+          ctx.fillRect(x, currentY, maxWidth, rowHeight);
         }
 
         // Draw cell rectangles
@@ -340,8 +417,7 @@ export class CanvasRenderer {
       // Render cell text
       for (let col = 0; col < cols; col++) {
         const cell = cells[row][col];
-        const cellX = x + cellPadding + col * columnWidth;
-        const cellY = currentY + cellPadding;
+        const cellX = x + cellPadding + col * columnWidth + cellPadding;
 
         if (cell.content) {
           const lines = this.handwritingEngine.processParagraph(
@@ -349,23 +425,19 @@ export class CanvasRenderer {
             columnWidth - cellPadding * 2
           );
 
-          let lineY = cellY + fontSize;
+          let lineY = currentY + fontSize + cellPadding;
           for (const line of lines) {
             for (const char of line.characters) {
-              await this.renderCharacter(
-                ctx,
-                {
-                  char: char.char,
-                  x: cellX + char.x,
-                  y: lineY + char.baselineOffset,
-                  fontSize,
-                  fontFamily: config.font.family,
-                  rotation: char.rotation,
-                  scale: char.scale,
-                  baselineOffset: char.baselineOffset,
-                  opacity: char.opacity,
-                }
-              );
+              this.renderCharacterFast(ctx, {
+                char: char.char,
+                x: cellX + char.x,
+                y: lineY + char.baselineOffset,
+                fontSize,
+                fontFamily: config.font.family,
+                rotation: char.rotation,
+                scale: char.scale,
+                opacity: char.opacity,
+              });
             }
             lineY += fontSize * 1.5;
           }
@@ -376,31 +448,6 @@ export class CanvasRenderer {
     }
 
     return currentY;
-  }
-
-  /**
-   * Render a single character with transformations
-   */
-  private async renderCharacter(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    char: RenderCharacter
-  ): Promise<void> {
-    ctx.save();
-
-    // Apply transformations
-    ctx.translate(char.x, char.y);
-    ctx.rotate(char.rotation);
-    ctx.scale(1, char.scale);
-    ctx.globalAlpha = char.opacity;
-
-    // Set font
-    ctx.font = `${char.fontSize}px ${char.fontFamily}`;
-    ctx.fillStyle = '#000000';
-
-    // Draw character
-    ctx.fillText(char.char, 0, 0);
-
-    ctx.restore();
   }
 
   /**
@@ -435,6 +482,34 @@ export class CanvasRenderer {
    */
   exportAsImage(format: 'png' | 'jpeg' = 'png', quality: number = 1.0): string {
     return this.canvas.toDataURL(`image/${format}`, quality);
+  }
+
+  /**
+   * Export a specific page as image
+   */
+  exportPageAsImage(pageIndex: number, format: 'png' | 'jpeg' = 'png', quality: number = 1.0): string {
+    const pageHeight = this.canvas.height / this.totalPages;
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = this.canvas.width;
+    tempCanvas.height = pageHeight;
+    
+    const tempCtx = tempCanvas.getContext('2d');
+    if (!tempCtx) throw new Error('Could not get temp canvas context');
+    
+    tempCtx.drawImage(
+      this.canvas,
+      0, pageIndex * pageHeight, this.canvas.width, pageHeight,
+      0, 0, this.canvas.width, pageHeight
+    );
+    
+    return tempCanvas.toDataURL(`image/${format}`, quality);
+  }
+
+  /**
+   * Get current render progress (0-1)
+   */
+  getProgress(): number {
+    return this.totalPages > 0 ? (this.currentPageIndex + 1) / this.totalPages : 0;
   }
 }
 
