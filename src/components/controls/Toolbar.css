@@ -1,0 +1,101 @@
+/**
+ * Toolbar Styles
+ */
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.toolbar__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.toolbar__title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-secondary);
+  padding: var(--spacing-xs) 0;
+}
+
+.toolbar__actions {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.toolbar__actions--vertical {
+  flex-direction: column;
+}
+
+.toolbar__add-menu {
+  position: relative;
+}
+
+.toolbar__add-dropdown {
+  position: absolute;
+  top: calc(100% + var(--spacing-xs));
+  left: 0;
+  right: 0;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
+  overflow: hidden;
+  animation: slideDown 0.2s ease;
+}
+
+.toolbar__add-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  width: 100%;
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--color-text);
+  transition: background-color 0.2s ease;
+}
+
+.toolbar__add-item:hover {
+  background-color: var(--color-background-secondary);
+}
+
+.toolbar__add-icon {
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+}
+
+/* Button modifiers */
+.btn--full {
+  width: 100%;
+}
+
+.btn--small {
+  padding: var(--spacing-xs) var(--spacing-sm);
+  font-size: 13px;
+}
+
+.btn--icon-left {
+  justify-content: flex-start;
+}
+
+/* Animations */
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -1,0 +1,109 @@
+/**
+ * ExportModal Styles
+ */
+
+.export-modal__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+}
+
+.export-modal__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.export-modal__value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* Format cards */
+.export-modal__formats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--spacing-sm);
+}
+
+.export-modal__format-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-md);
+  background-color: var(--color-background);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.export-modal__format-card:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary)10;
+}
+
+.export-modal__format-card--active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary)15;
+}
+
+.export-modal__format-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.export-modal__format-icon {
+  font-size: 32px;
+}
+
+.export-modal__format-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.export-modal__format-description {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* Hints */
+.export-modal__hints {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+/* File size */
+.export-modal__file-size {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--color-primary);
+  padding: var(--spacing-md);
+  background-color: var(--color-primary)10;
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+/* Progress */
+.export-modal__progress {
+  margin-top: var(--spacing-md);
+}
+
+.export-modal__progress-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: var(--spacing-sm);
+  text-align: center;
+}
